@@ -1,0 +1,174 @@
+<!doctype html>
+<!-- UI craft pass adapted from unslop by @heydamir (CC BY 4.0) -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#12110f" />
+    <meta
+      name="description"
+      content="Pocket Rampart — Experimental (14-day kill rule) one-handed 3-minute medieval hex-siege defense PWA."
+    />
+    <title>Pocket Rampart</title>
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="./icons/icon.svg" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <div id="app" class="app-shell">
+      <header class="top-bar">
+        <div class="top-row">
+          <div class="brand-cluster">
+            <span class="brand-name">Pocket Rampart</span>
+            <span class="brand-tag">Experimental (14-day kill rule)</span>
+          </div>
+
+          <div class="hud-metrics">
+            <div class="metric-chip" title="Remaining siege duration">
+              <span id="clock-icon" class="metric-icon"></span>
+              <span id="clock-value" class="metric-num">3:00</span>
+            </div>
+            <div class="metric-chip" title="Timber and stone supply">
+              <span id="supply-icon" class="metric-icon"></span>
+              <span id="supply-value" class="metric-num">85</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="control-row">
+          <div class="status-stack" aria-live="polite">
+            <span id="hamlets-stat" class="ribbon-item">6/6 crofts (+18)</span>
+            <div class="status-line">
+              <span id="pressure-stat" class="ribbon-item">Wave 1.0x</span>
+              <span class="ribbon-sep" aria-hidden="true">·</span>
+              <span id="fallback-stat" class="ribbon-item" data-tone="muted">No fallback</span>
+            </div>
+          </div>
+
+          <div class="top-actions">
+            <button
+              type="button"
+              id="pause-btn"
+              class="icon-btn"
+              aria-label="Pause siege"
+            ></button>
+            <button
+              type="button"
+              id="speed-btn"
+              class="icon-btn speed-btn"
+              aria-label="Toggle simulation speed"
+              aria-pressed="false"
+            >
+              1x
+            </button>
+            <button
+              type="button"
+              id="haptics-btn"
+              class="icon-btn"
+              aria-label="Toggle haptic feedback"
+              aria-pressed="true"
+            ></button>
+            <button
+              type="button"
+              id="about-btn"
+              class="icon-btn"
+              aria-label="About Pocket Rampart"
+            ></button>
+          </div>
+        </div>
+      </header>
+
+      <main class="board-stage">
+        <canvas
+          id="siege-canvas"
+          aria-label="Hex siege defense map"
+        ></canvas>
+        <p id="feedback-line" class="feedback-line" role="status" aria-live="polite" hidden></p>
+        <div class="board-legend" aria-hidden="true">
+          <span class="legend-item"><i class="lg-swatch lg-wall"></i>Wall</span>
+          <span class="legend-item"><i class="lg-swatch lg-gate"></i>Gate</span>
+          <span class="legend-item"><i class="lg-swatch lg-croft"></i>Croft</span>
+          <span class="legend-item"><i class="lg-swatch lg-raider"></i>Raider</span>
+          <span class="legend-item"><i class="lg-swatch lg-scaler"></i>Scaler</span>
+          <span class="legend-item"><i class="lg-swatch lg-ram"></i>Ram</span>
+        </div>
+      </main>
+
+      <section class="thumb-deck" aria-label="Selected hex controls">
+        <div class="inspector-head">
+          <div class="inspector-copy">
+            <h2 id="hex-title" class="hex-title">North Gate</h2>
+            <p id="hex-meta" class="hex-meta">Timber Gate · 0% breach armor</p>
+          </div>
+          <div id="hex-hp-wrap" class="hp-wrap">
+            <span id="hex-hp-text" class="hp-text">140/140</span>
+            <div class="hp-track">
+              <div id="hex-hp-fill" class="hp-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="thumb-actions" class="thumb-actions"></div>
+      </section>
+
+      <div id="start-overlay" class="modal-backdrop">
+        <div class="modal-card">
+          <p class="modal-kicker">Experimental (14-day kill rule)</p>
+          <h1 class="modal-title">Hold the rampart for 180 seconds</h1>
+          <p class="modal-body">
+            Defend your central Keep across three hex rings using torsion engines, stone curtain walls, and wood-to-steel gatehouses.
+          </p>
+          <ul class="rule-list">
+            <li>Outer crofts yield timber and stone unless pillaged by raiders.</li>
+            <li>Wall Ballistae snipe scaling ladders; Catapults shatter clustered raiders.</li>
+            <li>Fortify the Interior Barracks to form an armed fallback bastion if outer walls breach.</li>
+          </ul>
+          <button type="button" id="start-btn" class="primary-cta">
+            Begin siege defense
+          </button>
+        </div>
+      </div>
+
+      <div id="about-overlay" class="modal-backdrop" hidden>
+        <div class="modal-card">
+          <div class="modal-head">
+            <p class="modal-kicker">Experimental (14-day kill rule)</p>
+            <button
+              type="button"
+              id="close-about-btn"
+              class="icon-btn"
+              aria-label="Close about panel"
+            ></button>
+          </div>
+          <h2 class="modal-title">Pocket Rampart</h2>
+          <p class="modal-body">
+            A one-handed 3-minute hex-siege micro-strategy experiment with zero audio, zero ads, and silent haptic feedback.
+          </p>
+          <ul class="rule-list">
+            <li>Gatehouses upgrade monotonically: Timber to Iron to Steel.</li>
+            <li>Unfortified outer breaches end the run; a fortified Barracks rallies surviving defenders to the inner ring.</li>
+          </ul>
+          <p class="modal-body">UI direction adapted from unslop by @heydamir (CC BY 4.0).</p>
+        </div>
+      </div>
+
+      <div id="end-overlay" class="modal-backdrop" hidden>
+        <div class="modal-card">
+          <p class="modal-kicker">Siege complete</p>
+          <h2 id="end-title" class="modal-title">Rampart held</h2>
+          <p id="end-subtitle" class="modal-body"></p>
+          <div id="end-stats" class="end-stats"></div>
+          <button type="button" id="restart-btn" class="primary-cta">
+            Play another siege
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="./src/main.js"></script>
+  </body>
+</html>
