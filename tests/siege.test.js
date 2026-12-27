@@ -699,3 +699,39 @@ test('P1-5 & P2 HUD: Barracks inspector copy, outer hex pluralization/types, and
   assert.equal(ICONS.speed, undefined);
   assert.ok(ICONS.hammer.includes('<svg'));
 });
+
+test('M8 QA: styles.css enforces [hidden] and modal overflow safety, and active defense wins 180s siege', () => {
+  const css = readFileSync(join(ROOT, 'styles.css'), 'utf8');
+  assert.match(css, /\[hidden\]\s*\{\s*display:\s*none\s*!important;\s*\}/);
+  assert.match(css, /\.modal-card\s*\{[\s\S]*overflow-y:\s*auto/);
+
+  for (const seed of [20260417, 404]) {
+    const s = createGameState(seed);
+    assert.equal(buildWeapon(s, hexKey(0, -2), 'ballista').ok, true);
+    assert.equal(buildWeapon(s, hexKey(-2, 0), 'catapult').ok, true);
+
+    for (let sec = 0; sec < 180 && s.phase === 'playing'; sec += 5) {
+      stepSimulation(s, 5);
+      const barracksKey = hexKey(BARRACKS_COORD.q, BARRACKS_COORD.r);
+      if (s.supply >= 55 && s.hexes[barracksKey].barracksTier === 0) {
+        upgradeBarracks(s, barracksKey);
+      }
+      if (s.supply >= 50) {
+        const emptyWall = Object.values(s.hexes).find((h) => h.kind === 'wall' && !h.breached && !h.weapon);
+        if (emptyWall) buildWeapon(s, emptyWall.key, s.stats.catapultVolleys < 2 ? 'ballista' : 'catapult');
+      }
+      if (s.supply >= 40) {
+        const woodGate = Object.values(s.hexes).find((h) => h.kind === 'gatehouse' && !h.breached && h.gateMaterial === 'wood');
+        if (woodGate) upgradeGatehouse(s, woodGate.key);
+      }
+      if (s.supply >= 25) {
+        const pil = Object.values(s.hexes).find(
+          (h) => h.kind === 'hamlet' && h.pillaged && !s.enemies.some((e) => e.hp > 0 && e.hexKey === h.key)
+        );
+        if (pil) restoreHamlet(s, pil.key);
+      }
+    }
+    assert.equal(s.phase, 'won', `Active defense should survive 180s on seed ${seed}`);
+    assert.ok(s.stats.raidersDefeated >= 50, 'Active defense should defeat >= 50 raiders');
+  }
+});
