@@ -138,8 +138,8 @@ body {
 .status-line {
   display: flex;
   align-items: center;
-  gap: 4px;
-  white-space: nowrap;
+  flex-wrap: wrap;
+  gap: 0 4px;
 }
 
 .ribbon-sep {
@@ -218,7 +218,7 @@ body {
 /* Board stage */
 .board-stage {
   flex: 1 1 auto;
-  min-height: 240px;
+  min-height: 150px;
   position: relative;
   display: flex;
   flex-direction: column;
@@ -586,10 +586,20 @@ body {
 @media (max-width: 380px) {
   .top-bar {
     padding: 8px 8px;
+    gap: 6px;
   }
 
   .control-row {
     gap: 6px;
+  }
+
+  .status-stack {
+    font-size: 11px;
+    line-height: 14px;
+  }
+
+  .top-actions {
+    gap: 3px;
   }
 
   .board-legend {

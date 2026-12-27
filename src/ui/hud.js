@@ -24,10 +24,16 @@ function formatEnemySummary(enemies) {
   return parts.join(', ');
 }
 
-export function formatClock(seconds) {
-  const rem = Math.max(0, Math.ceil(seconds));
-  const mins = Math.floor(rem / 60);
-  const secs = rem % 60;
+export function formatClock(seconds, rounding = 'ceil') {
+  const clamped = Math.max(0, Number.isFinite(seconds) ? seconds : 0);
+  const totalSecs =
+    rounding === 'floor'
+      ? Math.floor(clamped)
+      : rounding === 'round'
+        ? Math.round(clamped)
+        : Math.ceil(clamped);
+  const mins = Math.floor(totalSecs / 60);
+  const secs = totalSecs % 60;
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 }
 
@@ -234,7 +240,7 @@ export function describeHexActions(state, hex) {
 
 export function renderHud(els, state, uiState) {
   const remaining = Math.max(0, state.duration - state.elapsed);
-  els.clockValue.textContent = formatClock(remaining);
+  els.clockValue.textContent = formatClock(remaining, 'ceil');
   els.supplyValue.textContent = String(state.supply);
 
   const hamlets = getHamletStatus(state);
@@ -340,7 +346,7 @@ export function renderHud(els, state, uiState) {
     }
     els.endSubtitle.textContent = won ? victorySub : state.lossReason;
     els.endStats.innerHTML = `
-      <div class="stat-cell"><span class="stat-label">Time</span><span class="stat-val">${formatClock(state.elapsed)}</span></div>
+      <div class="stat-cell"><span class="stat-label">Time</span><span class="stat-val">${formatClock(state.elapsed, 'floor')}</span></div>
       <div class="stat-cell"><span class="stat-label">Raiders</span><span class="stat-val">${state.stats.raidersDefeated}</span></div>
       <div class="stat-cell"><span class="stat-label">Volleys</span><span class="stat-val">${state.stats.boltsFired + state.stats.catapultVolleys}</span></div>
       <div class="stat-cell"><span class="stat-label">Breaches</span><span class="stat-val">${state.stats.wallsBreached}</span></div>

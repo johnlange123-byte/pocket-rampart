@@ -21,6 +21,26 @@ function $(id) {
   return document.getElementById(id);
 }
 
+function createInitialSeed(prevSeed = 0) {
+  let seed = 0;
+  try {
+    if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      seed = buf[0] >>> 0;
+    }
+  } catch {
+    // Fall back to timestamp entropy
+  }
+  if (!seed) {
+    seed = ((Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0) || 20260417;
+  }
+  if (seed === prevSeed) {
+    seed = ((seed + 7919) >>> 0) || 20260417;
+  }
+  return seed;
+}
+
 function init() {
   const haptics = createHaptics(true);
 
@@ -61,7 +81,7 @@ function init() {
   els.aboutBtn.innerHTML = ICONS.info;
   els.closeAboutBtn.innerHTML = ICONS.close;
 
-  let state = createGameState(20260417);
+  let state = createGameState(createInitialSeed());
   const vfx = { projectiles: [], flashes: [] };
   const uiState = {
     started: false,
@@ -126,7 +146,7 @@ function init() {
   }
 
   function resetSiege(startImmediately = true) {
-    const nextSeed = (state.seed + 7919) >>> 0;
+    const nextSeed = createInitialSeed(state.seed);
     state = createGameState(nextSeed);
     vfx.projectiles.length = 0;
     vfx.flashes.length = 0;
@@ -316,11 +336,6 @@ function init() {
     }
     requestAnimationFrame(frame);
   }
-
-  window.addEventListener('resize', () => {
-    board.resize();
-    syncView();
-  });
 
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {

@@ -480,15 +480,24 @@ function damageEnemy(state, enemy, amount) {
 }
 
 function fireDefenseEngines(state, dt) {
+  const allHexes = Object.values(state.hexes);
+
+  // Decrement weapon & armed barracks cooldowns every tick, even during zero-enemy lulls
+  for (const hex of allHexes) {
+    if (hex.breached) continue;
+    if ((hex.kind === 'wall' && hex.weapon) || (hex.kind === 'barracks' && hex.barracksTier >= 1)) {
+      hex.weaponCooldown = Math.max(0, hex.weaponCooldown - dt);
+    }
+  }
+
   const living = state.enemies.filter((e) => e.hp > 0);
   if (living.length === 0) return;
 
-  for (const hex of Object.values(state.hexes)) {
+  for (const hex of allHexes) {
     if (hex.breached) continue;
 
     // Wall Ballista & Catapult
     if (hex.kind === 'wall' && hex.weapon) {
-      hex.weaponCooldown = Math.max(0, hex.weaponCooldown - dt);
       if (hex.weaponCooldown > 0) continue;
 
       const spec = WEAPON_SPECS[hex.weapon];
@@ -568,7 +577,6 @@ function fireDefenseEngines(state, dt) {
 
     // Armed Interior Barracks Bastion auto-fire
     if (hex.kind === 'barracks' && hex.barracksTier >= 1) {
-      hex.weaponCooldown = Math.max(0, hex.weaponCooldown - dt);
       if (hex.weaponCooldown > 0) continue;
       const tierSpec = BARRACKS_TIERS[hex.barracksTier];
       const inRange = living.filter((e) => e.hp > 0 && hexDistance(hex, e) <= tierSpec.range);

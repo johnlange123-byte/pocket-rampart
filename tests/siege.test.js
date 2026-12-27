@@ -34,7 +34,8 @@ import {
   upgradeGatehouse,
   upgradeWeapon
 } from '../src/game/simulation.js';
-import { describeHexActions } from '../src/ui/hud.js';
+import { clientToLogicalPoint, computeBoardLayout } from '../src/ui/canvas-board.js';
+import { describeHexActions, formatClock } from '../src/ui/hud.js';
 import { ICONS } from '../src/ui/icons.js';
 
 const ROOT = resolve(import.meta.dirname, '..');
@@ -733,5 +734,78 @@ test('M8 QA: styles.css enforces [hidden] and modal overflow safety, and active 
     }
     assert.equal(s.phase, 'won', `Active defense should survive 180s on seed ${seed}`);
     assert.ok(s.stats.raidersDefeated >= 50, 'Active defense should defeat >= 50 raiders');
+  }
+});
+
+test('weapon and Barracks cooldowns tick down to 0 during zero-enemy lulls and fire immediately on next arrival', () => {
+  const s = createGameState(601);
+  s.waveTimer = 999;
+  s.supply = 300;
+  const ballistaKey = hexKey(0, -2);
+  const catapultKey = hexKey(2, -1);
+  const barracksKey = hexKey(BARRACKS_COORD.q, BARRACKS_COORD.r);
+
+  assert.equal(buildWeapon(s, ballistaKey, 'ballista').ok, true);
+  assert.equal(buildWeapon(s, catapultKey, 'catapult').ok, true);
+  assert.equal(upgradeBarracks(s, barracksKey).ok, true);
+
+  s.hexes[ballistaKey].weaponCooldown = 1.5;
+  s.hexes[catapultKey].weaponCooldown = 2.5;
+  s.hexes[barracksKey].weaponCooldown = 1.25;
+  assert.equal(s.enemies.length, 0);
+
+  // Step through a 3-second zero-enemy lull
+  stepSimulation(s, 3.0);
+  assert.equal(s.enemies.length, 0);
+  assert.equal(s.hexes[ballistaKey].weaponCooldown, 0, 'Ballista cooldown must reach 0 during zero-enemy lull');
+  assert.equal(s.hexes[catapultKey].weaponCooldown, 0, 'Catapult cooldown must reach 0 during zero-enemy lull');
+  assert.equal(s.hexes[barracksKey].weaponCooldown, 0, 'Barracks cooldown must reach 0 during zero-enemy lull');
+
+  // Enemy arrives in range: recharged ballista must fire on the very first tick
+  spawnEnemy(s, 'skirmisher', hexKey(0, -3));
+  tickOnce(s);
+  assert.equal(s.stats.boltsFired, 1);
+});
+
+test('pointer coordinate conversion has zero vertical drift when CSS rect height differs from logical height', () => {
+  // Simulate a short landscape viewport where CSS rect height (172px) differs from logical layout height (240px)
+  const mismatchedLayout = { width: 360, height: 240, size: 21, cx: 180, cy: 120, dpr: 2 };
+  const rect = { left: 16, top: 88, width: 360, height: 172 };
+
+  const coords = generateHexRadius(3);
+  for (const c of coords) {
+    const logical = axialToPixel(c.q, c.r, mismatchedLayout.size, mismatchedLayout.cx, mismatchedLayout.cy);
+    const clientX = rect.left + (logical.x / mismatchedLayout.width) * rect.width;
+    const clientY = rect.top + (logical.y / mismatchedLayout.height) * rect.height;
+
+    const mapped = clientToLogicalPoint(clientX, clientY, rect, mismatchedLayout);
+    assert.ok(Math.abs(mapped.x - logical.x) < 1e-6);
+    assert.ok(Math.abs(mapped.y - logical.y) < 1e-6);
+
+    const axial = pixelToAxial(mapped.x, mapped.y, mismatchedLayout.size, mismatchedLayout.cx, mismatchedLayout.cy);
+    assert.deepEqual(axial, { q: c.q, r: c.r });
+  }
+
+  // computeBoardLayout honors short landscape height without inflating to 240px
+  const shortLayout = computeBoardLayout(460, 172, 2);
+  assert.equal(shortLayout.height, 172);
+  assert.equal(shortLayout.cy, 86);
+});
+
+test('formatClock remaining (ceil) + elapsed (floor) always sums to 3:00 with zero 3:01 mismatch', () => {
+  const parseClock = (str) => {
+    const [m, s] = str.split(':').map(Number);
+    return m * 60 + s;
+  };
+
+  for (const elapsed of [0, 0.25, 0.5, 0.75, 12.25, 59.75, 120.5, 179.75, 180]) {
+    const remaining = Math.max(0, MATCH_DURATION - elapsed);
+    const remStr = formatClock(remaining, 'ceil');
+    const elapStr = formatClock(elapsed, 'floor');
+    assert.equal(
+      parseClock(remStr) + parseClock(elapStr),
+      MATCH_DURATION,
+      `Mismatch at elapsed=${elapsed}: remaining=${remStr} + elapsed=${elapStr}`
+    );
   }
 });

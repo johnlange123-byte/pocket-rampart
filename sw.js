@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pocket-rampart-v2';
+const CACHE_NAME = 'pocket-rampart-v3';
 
 const ASSETS = [
   './',

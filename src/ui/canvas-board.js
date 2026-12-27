@@ -30,33 +30,47 @@ const PALETTE = {
   ram: '#c9a66b'
 };
 
+export function computeBoardLayout(rectWidth, rectHeight, dpr = 1) {
+  const width = Math.max(160, Math.round(rectWidth > 0 ? rectWidth : 360));
+  const height = Math.max(120, Math.round(rectHeight > 0 ? rectHeight : 340));
+  const size = Math.max(12, Math.floor(Math.min(width / 12.6, height / 11.2)));
+  return {
+    width,
+    height,
+    size,
+    cx: width / 2,
+    cy: height / 2,
+    dpr
+  };
+}
+
+export function clientToLogicalPoint(clientX, clientY, rect, layout) {
+  const scaleX = rect.width > 0 ? layout.width / rect.width : 1;
+  const scaleY = rect.height > 0 ? layout.height / rect.height : 1;
+  return {
+    x: (clientX - rect.left) * scaleX,
+    y: (clientY - rect.top) * scaleY
+  };
+}
+
 export function createBoardRenderer(canvas, onSelectHex) {
   const ctx = canvas.getContext('2d');
-  let layout = { width: 360, height: 340, size: 27, cx: 180, cy: 170, dpr: 1 };
+  let layout = computeBoardLayout(360, 340, 1);
   let sized = false;
   let lastState = null;
   let lastVfx = null;
 
   function resize() {
     const rect = canvas.getBoundingClientRect();
-    const width = Math.max(260, Math.round(rect.width || 360));
-    const height = Math.max(240, Math.round(rect.height || 340));
     const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    layout = computeBoardLayout(rect.width, rect.height, dpr);
 
-    if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
-      canvas.width = Math.round(width * dpr);
-      canvas.height = Math.round(height * dpr);
+    const backingW = Math.round(layout.width * dpr);
+    const backingH = Math.round(layout.height * dpr);
+    if (canvas.width !== backingW || canvas.height !== backingH) {
+      canvas.width = backingW;
+      canvas.height = backingH;
     }
-
-    const size = Math.floor(Math.min(width / 12.6, height / 11.2));
-    layout = {
-      width,
-      height,
-      size: Math.max(20, size),
-      cx: width / 2,
-      cy: height / 2,
-      dpr
-    };
     sized = true;
   }
 
@@ -671,23 +685,28 @@ export function createBoardRenderer(canvas, onSelectHex) {
 
   function handlePointerDown(ev) {
     const rect = canvas.getBoundingClientRect();
-    const px = ev.clientX - rect.left;
-    const py = ev.clientY - rect.top;
-    const axial = pixelToAxial(px, py, layout.size, layout.cx, layout.cy);
+    const pt = clientToLogicalPoint(ev.clientX, ev.clientY, rect, layout);
+    const axial = pixelToAxial(pt.x, pt.y, layout.size, layout.cx, layout.cy);
     const key = hexKey(axial.q, axial.r);
     onSelectHex(key);
+  }
+
+  function handleResizeEvent() {
+    resize();
+    if (lastState) render(lastState, lastVfx);
   }
 
   resize();
   canvas.addEventListener('pointerdown', handlePointerDown);
 
   let resizeObserver = null;
+  let usingWindowResize = false;
   if (typeof ResizeObserver !== 'undefined') {
-    resizeObserver = new ResizeObserver(() => {
-      resize();
-      if (lastState) render(lastState, lastVfx);
-    });
+    resizeObserver = new ResizeObserver(handleResizeEvent);
     resizeObserver.observe(canvas);
+  } else {
+    usingWindowResize = true;
+    window.addEventListener('resize', handleResizeEvent);
   }
 
   return {
@@ -698,6 +717,10 @@ export function createBoardRenderer(canvas, onSelectHex) {
       if (resizeObserver) {
         resizeObserver.disconnect();
         resizeObserver = null;
+      }
+      if (usingWindowResize) {
+        window.removeEventListener('resize', handleResizeEvent);
+        usingWindowResize = false;
       }
     }
   };
